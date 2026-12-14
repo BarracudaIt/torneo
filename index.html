@@ -1028,86 +1028,111 @@
             <div>
                 <div class="admin-section-title">
                     <span>📋 Gestisci Lista Giochi (<span id="adminTotalCount">0</span>)</span>
-                    <button class="btn-factory" onclick="askRestoreDefaultGames()">Ripristina Default</button>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <button class="btn-add" style="padding: 5px 10px; font-size: 0.78rem;" onclick="downloadConfigJson()" title="Scarica config.json aggiornato da caricare su GitHub">📥 Scarica config.json</button>
+                        <button class="btn-factory" style="background-color: var(--accent-blue); color: var(--crust-bg);" onclick="copyConfigJson()" title="Copia il JSON negli appunti">📋 Copia JSON</button>
+                        <button class="btn-factory" onclick="askRestoreDefaultGames()">Ripristina Default</button>
+                    </div>
                 </div>
                 <ul class="admin-game-list" id="adminGameList"></ul>
             </div>
         </div>
+    // Inizializzazione (carica prima config.json se presente su GitHub/server, poi applica eventuali override locali)
+    async function init() {
+        await loadExternalConfigJson();
 
-        <!-- Tabella Giochi Completati -->
-        <div class="card games-card">
-            <div class="completed-header">
-                <div class="completed-title">
-                    <span>📋 Giochi Completati (<span id="playedTotalCount">0</span>)</span>
-                    <span class="remaining-pill" id="remainingCountBadge">🎲 Rimasti: 0</span>
-                </div>
-                <div class="counters-bar">
-                    <span class="counter-chip win" id="listWinCount">✓ Vinti: 0</span>
-                    <span class="counter-chip lose" id="listLoseCount">✗ Persi: 0</span>
-                </div>
-            </div>
-            <ul class="games-list played" id="playedList"></ul>
-        </div>
-    </div>
-</div>
+        // Ripristina titoli salvati
+        document.getElementById('mainTitleDisplay').textContent = savedH1;
+        document.getElementById('subTitleDisplay').textContent = savedH2;
+        document.getElementById('adminH1Input').value = savedH1;
+        document.getElementById('adminH2Input').value = savedH2;
+        document.getElementById('winThresholdInput').value = winThresholdPercent;
 
-<script>
-    // Costanti Default
-    const DEFAULT_H1 = "✨ TORNEO GIOCHINI ✨";
-    const DEFAULT_H2 = "🎲 da SUPER Gay Razzisti 🎲";
+        // Ripristina jingle e liste
+        populateJingleSelector();
+        document.getElementById('jingleSelector').value = selectedJinglePref;
+        applyJingleAudio();
+        renderAdminList();
+        updateGamesList();
+        updateScoreDisplay();
+    }
 
-    const GIOCHI_DEFAULT = [
-        { nome: "Geoguesser", url: "https://www.geoguessr.com/it/daily-challenges", maxScore: 25000 },
-        { nome: "Fooduesser", url: "https://www.foodguessr.com/" },
-        { nome: "timeguesser", url: "https://timeguessr.com/" },
-        { nome: "Gamedle", url: "https://www.gamedle.wtf/?lang=en" },
-        { nome: "Songless", url: "https://lessgames.com/songless" },
-        { nome: "Flage", url: "https://flagle-game.com/daily" },
-        { nome: "Parole", url: "https://pietroppeter.github.io/wordle-it/" },
-        { nome: "4 Parole", url: "https://quordlegame.org/it/" },
-        { nome: "Gioco ASTA", url: "https://neal.fun/auction-game/", maxScore: 9000 },
-        { nome: "Frase fortunata", url: "https://www.ed0.it/quiz/it/lafrasefortunata/" },
-        { nome: "Indovina il FILM", url: "https://moviedle.net/" },
-        { nome: "Quanto è grosso??", url: "https://magnitudle.com/size-it-up", maxScore: 500 },
-        { nome: "Indovina il gioco", url: "https://guessthe.game/" },
-        { nome: "colore personaggi", url: "https://dialed.gg/color2" },
-        { nome: "ghigliottina", url: "https://www.ed0.it/quiz/parolachiave/" },
-        { nome: "Safari Cannon", url: "steam://run/1787030" }
-    ];
+    // Legge il file config.json dal repository GitHub (o server locale) se non ci sono override locali
+    async function loadExternalConfigJson() {
+        try {
+            const response = await fetch('config.json?v=' + Date.now(), { cache: 'no-store' });
+            if (!response.ok) return;
+            const cfg = await response.json();
 
-    // File predefiniti nella cartella jingle/ (MP3 e MP4)
-    const DEFAULT_JINGLES_LIST = [
-        { name: 'jingle.mp3', url: 'jingle/jingle.mp3', type: 'audio' },
-        { name: 'jingle2.mp3', url: 'jingle/jingle2.mp3', type: 'audio' },
-        { name: 'jingle3.mp3', url: 'jingle/jingle3.mp3', type: 'audio' },
-        { name: 'jingle.mp4', url: 'jingle/jingle.mp4', type: 'video' }
-    ];
+            if (!localStorage.getItem('torneo_custom_h1') && cfg.h1) {
+                savedH1 = cfg.h1;
+            }
+            if (!localStorage.getItem('torneo_custom_h2') && cfg.h2) {
+                savedH2 = cfg.h2;
+            }
+            if (!localStorage.getItem('torneo_win_threshold') && typeof cfg.winThreshold === 'number') {
+                winThresholdPercent = cfg.winThreshold;
+            }
+            if (Array.isArray(cfg.jingles) && cfg.jingles.length > 0) {
+                availableJingles = cfg.jingles.map(path => {
+                    const cleanName = path.split('/').pop();
+                    const isVideo = cleanName.toLowerCase().endsWith('.mp4');
+                    return {
+                        name: cleanName,
+                        url: path,
+                        type: isVideo ? 'video' : 'audio'
+                    };
+                });
+            }
+            if (!localStorage.getItem('torneo_giochi_custom') && Array.isArray(cfg.giochi) && cfg.giochi.length > 0) {
+                giochiConfigurati = cfg.giochi;
+                giochiNonFatti = [...giochiConfigurati];
+            }
+        } catch (e) {
+            // Se aperto in anteprima isolata senza config.json accanto, usa i valori predefiniti senza errori
+        }
+    }
 
-    let availableJingles = [...DEFAULT_JINGLES_LIST];
-    let currentMediaType = 'audio';
+    // Genera l'oggetto JSON attuale pronto per essere salvato su GitHub
+    function buildConfigJsonString() {
+        const exportObj = {
+            h1: savedH1,
+            h2: savedH2,
+            winThreshold: winThresholdPercent,
+            jingles: availableJingles.map(j => j.isObjectUrl ? `jingle/${j.name}` : j.url),
+            giochi: giochiConfigurati
+        };
+        return JSON.stringify(exportObj, null, 2);
+    }
 
-    const CUBE_FACE_ROTATIONS = [
-        'translateZ(-46px) rotateX(0deg) rotateY(0deg)',
-        'translateZ(-46px) rotateX(0deg) rotateY(-90deg)',
-        'translateZ(-46px) rotateX(0deg) rotateY(-180deg)',
-        'translateZ(-46px) rotateX(0deg) rotateY(90deg)',
-        'translateZ(-46px) rotateX(-90deg) rotateY(0deg)',
-        'translateZ(-46px) rotateX(90deg) rotateY(0deg)'
-    ];
+    function downloadConfigJson() {
+        const jsonStr = buildConfigJsonString();
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'config.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("📥 File 'config.json' scaricato! Caricalo su GitHub.");
+    }
 
-    // Stato Applicazione & Caricamento da localStorage
-    let giochiConfigurati = [];
-    try {
-        const saved = localStorage.getItem('torneo_giochi_custom');
-        if (saved) {
-            const parsed = JSON.parse(saved);
-            // Migrazione automatica per applicare i punteggi default ai giochi esistenti se non ancora impostati
-            giochiConfigurati = parsed.map(g => {
-                if (g.maxScore === undefined) {
-                    const defMatch = GIOCHI_DEFAULT.find(d => d.nome.toLowerCase() === g.nome.toLowerCase());
-                    if (defMatch && defMatch.maxScore) {
-                        return { ...g, maxScore: defMatch.maxScore };
-                    }
+    function copyConfigJson() {
+        const jsonStr = buildConfigJsonString();
+        const tempArea = document.createElement('textarea');
+        tempArea.value = jsonStr;
+        document.body.appendChild(tempArea);
+        tempArea.select();
+        try {
+            document.execCommand('copy');
+            showToast("📋 JSON copiato! Incollalo dentro config.json su GitHub.");
+        } catch (e) {
+            showToast("⚠️ Impossibile copiare automaticamente.");
+        }
+        document.body.removeChild(tempArea);
+    }
                 }
                 return g;
             });

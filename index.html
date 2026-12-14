@@ -264,6 +264,34 @@
             border-radius: 8px;
         }
 
+        video.jingle-video {
+            width: 100%;
+            max-height: 180px;
+            border-radius: 10px;
+            background-color: var(--crust-bg);
+            border: 1px solid var(--surface-0);
+            display: none;
+        }
+
+        .folder-upload-btn {
+            background-color: var(--accent-blue);
+            color: var(--crust-bg);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .folder-upload-btn:hover {
+            opacity: 0.92;
+        }
+
         /* Score Tracker Banner */
         .score-banner {
             display: flex;
@@ -861,12 +889,16 @@
         <div class="media-score-row">
             <div class="card audio-section">
                 <div class="audio-header">
-                    <span style="color: var(--accent-purple); font-weight: 700; font-size: 0.95rem;">🎵 Jingle del Torneo</span>
+                    <span style="color: var(--accent-purple); font-weight: 700; font-size: 0.95rem;">🎬 Jingle del Torneo (<span id="activeJingleLabel">Casuale</span>)</span>
                 </div>
                 <audio id="jingleAudio" controls>
                     <source id="jingleSource" src="" type="audio/mpeg">
                     Il tuo browser non supporta l'elemento audio.
                 </audio>
+                <video id="jingleVideo" class="jingle-video" controls playsinline>
+                    <source id="jingleVideoSource" src="" type="video/mp4">
+                    Il tuo browser non supporta l'elemento video.
+                </video>
             </div>
 
             <div class="card score-banner">
@@ -952,12 +984,23 @@
         <div class="card admin-panel" id="adminPanel">
             <div>
                 <div class="admin-section-title">
-                    <span>✏️ Titoli Torneo (H1 & H2)</span>
-                    <button class="btn-factory" onclick="resetDefaultTitles()">Reset Titoli</button>
+                    <span>🎬 Cartella Jingle (MP3 / MP4) & Soglia Vittoria</span>
+                    <label class="folder-upload-btn" title="Seleziona la cartella jingle dal PC per leggere tutti gli MP3 e MP4">
+                        📂 Carica cartella "jingle"
+                        <input type="file" id="jingleFolderInput" webkitdirectory directory multiple accept=".mp3,.mp4,audio/mpeg,video/mp4" style="display: none;" onchange="handleJingleFolderSelect(event)">
+                    </label>
                 </div>
                 <div class="admin-grid-2">
-                    <input type="text" id="adminH1Input" placeholder="Titolo principale (H1)" oninput="updateCustomTitles()">
-                    <input type="text" id="adminH2Input" placeholder="Sottotitolo (H2)" oninput="updateCustomTitles()">
+                    <select id="jingleSelector" onchange="changeJinglePreference()">
+                        <option value="random">🎲 Casuale (tutti i file)</option>
+                    </select>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <input type="number" id="winThresholdInput" min="1" max="100" value="75" placeholder="Soglia %" onchange="updateWinThreshold()">
+                        <span style="font-size: 0.82rem; font-weight: 700; color: var(--accent-yellow); white-space: nowrap;">% Vittoria</span>
+                    </div>
+                </div>
+                <div id="jingleFolderStatus" style="font-size: 0.78rem; color: var(--subtext-color); margin-top: 6px;">
+                    Percorso predefinito: cartella <code>jingle/</code> (o seleziona la cartella dal tasto sopra).
                 </div>
             </div>
 
@@ -1037,7 +1080,16 @@
         { nome: "Safari Cannon", url: "steam://run/1787030" }
     ];
 
-    const JINGLES_LIST = ['jingle.mp3', 'jingle2.mp3', 'jingle3.mp3'];
+    // File predefiniti nella cartella jingle/ (MP3 e MP4)
+    const DEFAULT_JINGLES_LIST = [
+        { name: 'jingle.mp3', url: 'jingle/jingle.mp3', type: 'audio' },
+        { name: 'jingle2.mp3', url: 'jingle/jingle2.mp3', type: 'audio' },
+        { name: 'jingle3.mp3', url: 'jingle/jingle3.mp3', type: 'audio' },
+        { name: 'jingle.mp4', url: 'jingle/jingle.mp4', type: 'video' }
+    ];
+
+    let availableJingles = [...DEFAULT_JINGLES_LIST];
+    let currentMediaType = 'audio';
 
     const CUBE_FACE_ROTATIONS = [
         'translateZ(-46px) rotateX(0deg) rotateY(0deg)',
@@ -1092,11 +1144,81 @@
         document.getElementById('winThresholdInput').value = winThresholdPercent;
 
         // Ripristina jingle e liste
+        populateJingleSelector();
         document.getElementById('jingleSelector').value = selectedJinglePref;
         applyJingleAudio();
         renderAdminList();
         updateGamesList();
         updateScoreDisplay();
+    }
+
+    // Popola dinamicamente la tendina dei jingle MP3/MP4
+    function populateJingleSelector() {
+        const selector = document.getElementById('jingleSelector');
+        const prevVal = selectedJinglePref;
+
+        selector.innerHTML = `<option value="random">🎲 Casuale (${availableJingles.length} file nella cartella)</option>` +
+            availableJingles.map(item => {
+                const icon = item.type === 'video' ? '🎬' : '🎵';
+                return `<option value="${escapeHtml(item.name)}">${icon} ${escapeHtml(item.name)}</option>`;
+            }).join('');
+
+        // Se la preferenza salvata esiste nella lista corrente la mantiene, altrimenti torna su random
+        if (prevVal === 'random' || availableJingles.some(j => j.name === prevVal)) {
+            selector.value = prevVal;
+        } else {
+            selectedJinglePref = 'random';
+            selector.value = 'random';
+        }
+    }
+
+    // Legge tutti i file .mp3 e .mp4 dalla cartella "jingle" selezionata dall'utente
+    function handleJingleFolderSelect(event) {
+        const files = Array.from(event.target.files || []);
+        const validMedia = files.filter(f => {
+            const lower = f.name.toLowerCase();
+            return lower.endsWith('.mp3') || lower.endsWith('.mp4');
+        });
+
+        if (validMedia.length === 0) {
+            showToast("⚠️ Nessun file .mp3 o .mp4 trovato nella cartella selezionata!");
+            return;
+        }
+
+        // Revoca eventuali vecchi ObjectURL per liberare memoria
+        availableJingles.forEach(item => {
+            if (item.isObjectUrl && item.url) {
+                try { URL.revokeObjectURL(item.url); } catch (e) {}
+            }
+        });
+
+        // Ordina alfabeticamente e crea la nuova lista
+        validMedia.sort((a, b) => a.name.localeCompare(b.name, 'it', { numeric: true }));
+        availableJingles = validMedia.map(file => {
+            const isVideo = file.name.toLowerCase().endsWith('.mp4');
+            return {
+                name: file.name,
+                url: URL.createObjectURL(file),
+                type: isVideo ? 'video' : 'audio',
+                isObjectUrl: true
+            };
+        });
+
+        selectedJinglePref = 'random';
+        try {
+            localStorage.setItem('torneo_jingle_pref', 'random');
+        } catch (e) {}
+
+        populateJingleSelector();
+        applyJingleAudio();
+
+        const statusEl = document.getElementById('jingleFolderStatus');
+        if (statusEl) {
+            const countMp3 = availableJingles.filter(j => j.type === 'audio').length;
+            const countMp4 = availableJingles.filter(j => j.type === 'video').length;
+            statusEl.innerHTML = `✅ Caricati <strong>${availableJingles.length}</strong> file dalla cartella (${countMp3} MP3, ${countMp4} MP4).`;
+        }
+        showToast(`📂 Caricati ${availableJingles.length} jingle (MP3/MP4)!`);
     }
 
     // --- SISTEMA NOTIFICHE INTERNE ---
@@ -1209,14 +1331,41 @@
     function applyJingleAudio() {
         const audioSource = document.getElementById('jingleSource');
         const audioElement = document.getElementById('jingleAudio');
-        
-        let fileToLoad = selectedJinglePref;
+        const videoSource = document.getElementById('jingleVideoSource');
+        const videoElement = document.getElementById('jingleVideo');
+        const activeLabel = document.getElementById('activeJingleLabel');
+
+        // Ferma entrambi i player prima del cambio
+        audioElement.pause();
+        audioElement.currentTime = 0;
+        videoElement.pause();
+        videoElement.currentTime = 0;
+
+        let chosenItem = null;
         if (selectedJinglePref === 'random') {
-            fileToLoad = JINGLES_LIST[Math.floor(Math.random() * JINGLES_LIST.length)];
+            chosenItem = availableJingles[Math.floor(Math.random() * availableJingles.length)];
+        } else {
+            chosenItem = availableJingles.find(j => j.name === selectedJinglePref) || availableJingles[0];
         }
-        
-        audioSource.src = fileToLoad;
-        audioElement.load();
+
+        if (!chosenItem) return;
+
+        currentMediaType = chosenItem.type;
+        if (activeLabel) {
+            activeLabel.textContent = chosenItem.name;
+        }
+
+        if (chosenItem.type === 'video') {
+            audioElement.style.display = 'none';
+            videoElement.style.display = 'block';
+            videoSource.src = chosenItem.url;
+            videoElement.load();
+        } else {
+            videoElement.style.display = 'none';
+            audioElement.style.display = 'block';
+            audioSource.src = chosenItem.url;
+            audioElement.load();
+        }
     }
 
     // Fallback sonoro Web Audio API se i file .mp3 locali non sono presenti nella preview
@@ -1327,10 +1476,13 @@
     function checkAudioOnStart() {
         if (!tournamentStarted) {
             tournamentStarted = true;
-            const audio = document.getElementById('jingleAudio');
-            if (audio) {
-                audio.currentTime = 0;
-                audio.play().catch(() => {
+            const activePlayer = currentMediaType === 'video'
+                ? document.getElementById('jingleVideo')
+                : document.getElementById('jingleAudio');
+
+            if (activePlayer) {
+                activePlayer.currentTime = 0;
+                activePlayer.play().catch(() => {
                     playSynthJingleFallback();
                 });
             }
@@ -1580,6 +1732,11 @@
         if (audio) {
             audio.pause();
             audio.currentTime = 0;
+        }
+        const video = document.getElementById('jingleVideo');
+        if (video) {
+            video.pause();
+            video.currentTime = 0;
         }
         applyJingleAudio();
 

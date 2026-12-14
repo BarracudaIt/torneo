@@ -716,8 +716,47 @@
         /* Pillole Vinto / Perso sempre visibili e commutabili */
         .outcome-toggle-group {
             display: flex;
+            align-items: center;
             gap: 6px;
             flex-shrink: 0;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        /* Input punteggio nei giochi a punti */
+        .score-entry-box {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(17, 17, 27, 0.85);
+            padding: 4px 8px;
+            border-radius: 8px;
+            border: 1px solid var(--surface-0);
+        }
+
+        .score-entry-input {
+            width: 82px !important;
+            min-width: 82px !important;
+            padding: 5px 8px !important;
+            font-size: 0.85rem !important;
+            font-weight: 800;
+            text-align: right;
+            color: var(--accent-yellow) !important;
+        }
+
+        .score-max-label {
+            font-size: 0.78rem;
+            color: var(--subtext-color);
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .btn-eval-score {
+            background-color: var(--accent-blue);
+            color: var(--crust-bg);
+            padding: 5px 10px;
+            font-size: 0.8rem;
+            border-radius: 6px;
         }
 
         .pill-btn {
@@ -913,24 +952,28 @@
         <div class="card admin-panel" id="adminPanel">
             <div>
                 <div class="admin-section-title">
-                    <span>✏️ Personalizza Titoli (H1 e H2)</span>
+                    <span>✏️ Titoli Torneo (H1 & H2)</span>
                     <button class="btn-factory" onclick="resetDefaultTitles()">Reset Titoli</button>
                 </div>
                 <div class="admin-grid-2">
-                    <input type="text" id="adminH1Input" placeholder="Titolo Principale (H1)" oninput="updateCustomTitles()">
+                    <input type="text" id="adminH1Input" placeholder="Titolo principale (H1)" oninput="updateCustomTitles()">
                     <input type="text" id="adminH2Input" placeholder="Sottotitolo (H2)" oninput="updateCustomTitles()">
                 </div>
             </div>
 
             <div>
-                <div class="admin-section-title">🎵 Impostazioni Jingle</div>
-                <div class="admin-form">
+                <div class="admin-section-title">🎵 Impostazioni Jingle & Soglia Vittoria</div>
+                <div class="admin-grid-2">
                     <select id="jingleSelector" onchange="changeJinglePreference()">
-                        <option value="random">🎲 Casuale (Default)</option>
+                        <option value="random">🎲 Jingle Casuale (Default)</option>
                         <option value="jingle.mp3">🎵 Jingle 1 (jingle.mp3)</option>
                         <option value="jingle2.mp3">🎵 Jingle 2 (jingle2.mp3)</option>
                         <option value="jingle3.mp3">🎵 Jingle 3 (jingle3.mp3)</option>
                     </select>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <input type="number" id="winThresholdInput" min="1" max="100" value="75" placeholder="Soglia %" onchange="updateWinThreshold()">
+                        <span style="font-size: 0.82rem; font-weight: 700; color: var(--accent-yellow); white-space: nowrap;">% Vittoria</span>
+                    </div>
                 </div>
             </div>
 
@@ -939,6 +982,7 @@
                 <div class="admin-form">
                     <input type="text" id="newGameName" placeholder="Nome gioco (es. Wordle)">
                     <input type="text" id="newGameUrl" placeholder="URL (es. https://...)">
+                    <input type="number" id="newGameMaxScore" min="0" placeholder="Punti Max (opz.)" style="max-width: 140px;">
                     <button class="btn-add" onclick="addGame()">Aggiungi</button>
                 </div>
             </div>
@@ -975,7 +1019,7 @@
     const DEFAULT_H2 = "🎲 da SUPER Gay Razzisti 🎲";
 
     const GIOCHI_DEFAULT = [
-        { nome: "Geoguesser", url: "https://www.geoguessr.com/it/daily-challenges" },
+        { nome: "Geoguesser", url: "https://www.geoguessr.com/it/daily-challenges", maxScore: 25000 },
         { nome: "Fooduesser", url: "https://www.foodguessr.com/" },
         { nome: "timeguesser", url: "https://timeguessr.com/" },
         { nome: "Gamedle", url: "https://www.gamedle.wtf/?lang=en" },
@@ -983,10 +1027,10 @@
         { nome: "Flage", url: "https://flagle-game.com/daily" },
         { nome: "Parole", url: "https://pietroppeter.github.io/wordle-it/" },
         { nome: "4 Parole", url: "https://quordlegame.org/it/" },
-        { nome: "Gioco ASTA", url: "https://neal.fun/auction-game/" },
+        { nome: "Gioco ASTA", url: "https://neal.fun/auction-game/", maxScore: 9000 },
         { nome: "Frase fortunata", url: "https://www.ed0.it/quiz/it/lafrasefortunata/" },
         { nome: "Indovina il FILM", url: "https://moviedle.net/" },
-        { nome: "Quanto è grosso??", url: "https://magnitudle.com/size-it-up" },
+        { nome: "Quanto è grosso??", url: "https://magnitudle.com/size-it-up", maxScore: 500 },
         { nome: "Indovina il gioco", url: "https://guessthe.game/" },
         { nome: "colore personaggi", url: "https://dialed.gg/color2" },
         { nome: "ghigliottina", url: "https://www.ed0.it/quiz/parolachiave/" },
@@ -1008,7 +1052,21 @@
     let giochiConfigurati = [];
     try {
         const saved = localStorage.getItem('torneo_giochi_custom');
-        giochiConfigurati = saved ? JSON.parse(saved) : [...GIOCHI_DEFAULT];
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            // Migrazione automatica per applicare i punteggi default ai giochi esistenti se non ancora impostati
+            giochiConfigurati = parsed.map(g => {
+                if (g.maxScore === undefined) {
+                    const defMatch = GIOCHI_DEFAULT.find(d => d.nome.toLowerCase() === g.nome.toLowerCase());
+                    if (defMatch && defMatch.maxScore) {
+                        return { ...g, maxScore: defMatch.maxScore };
+                    }
+                }
+                return g;
+            });
+        } else {
+            giochiConfigurati = [...GIOCHI_DEFAULT];
+        }
     } catch (e) {
         giochiConfigurati = [...GIOCHI_DEFAULT];
     }
@@ -1016,6 +1074,7 @@
     let selectedJinglePref = localStorage.getItem('torneo_jingle_pref') || 'random';
     let savedH1 = localStorage.getItem('torneo_custom_h1') || DEFAULT_H1;
     let savedH2 = localStorage.getItem('torneo_custom_h2') || DEFAULT_H2;
+    let winThresholdPercent = parseFloat(localStorage.getItem('torneo_win_threshold')) || 75;
 
     let giochiNonFatti = [...giochiConfigurati];
     let giochiFatti = [];
@@ -1030,6 +1089,7 @@
         document.getElementById('subTitleDisplay').textContent = savedH2;
         document.getElementById('adminH1Input').value = savedH1;
         document.getElementById('adminH2Input').value = savedH2;
+        document.getElementById('winThresholdInput').value = winThresholdPercent;
 
         // Ripristina jingle e liste
         document.getElementById('jingleSelector').value = selectedJinglePref;
@@ -1120,6 +1180,32 @@
         showToast("🎵 Jingle aggiornato!");
     }
 
+    function updateWinThreshold() {
+        const input = document.getElementById('winThresholdInput');
+        let val = parseFloat(input.value);
+        if (isNaN(val) || val < 1) val = 1;
+        if (val > 100) val = 100;
+        input.value = val;
+        winThresholdPercent = val;
+
+        try {
+            localStorage.setItem('torneo_win_threshold', winThresholdPercent);
+        } catch (e) {}
+
+        // Ricalcola automaticamente l'esito per i giochi a punti già inseriti
+        giochiFatti.forEach((g) => {
+            if (g.maxScore && g.userScore !== undefined && g.userScore !== null && g.userScore !== '') {
+                const perc = (Number(g.userScore) / Number(g.maxScore)) * 100;
+                g.esito = perc > winThresholdPercent ? 'vinto' : 'perso';
+            }
+        });
+
+        renderAdminList();
+        updateGamesList();
+        updateScoreDisplay();
+        showToast(`🎯 Soglia vittoria impostata al >${winThresholdPercent}%`);
+    }
+
     function applyJingleAudio() {
         const audioSource = document.getElementById('jingleSource');
         const audioElement = document.getElementById('jingleAudio');
@@ -1158,9 +1244,11 @@
     function addGame() {
         const nameInput = document.getElementById('newGameName');
         const urlInput = document.getElementById('newGameUrl');
+        const maxScoreInput = document.getElementById('newGameMaxScore');
         
         const nome = nameInput.value.trim();
         let url = urlInput.value.trim();
+        const maxScoreVal = parseFloat(maxScoreInput.value);
 
         if (!nome || !url) {
             showToast("⚠️ Inserisci sia il nome che l'URL del gioco!");
@@ -1172,12 +1260,17 @@
         }
 
         const newGame = { nome, url };
+        if (!isNaN(maxScoreVal) && maxScoreVal > 0) {
+            newGame.maxScore = maxScoreVal;
+        }
+
         giochiConfigurati.push(newGame);
         giochiNonFatti.push(newGame);
         
         saveGamesConfig();
         nameInput.value = '';
         urlInput.value = '';
+        maxScoreInput.value = '';
         
         renderAdminList();
         updateGamesList();
@@ -1215,15 +1308,19 @@
         const adminUl = document.getElementById('adminGameList');
         document.getElementById('adminTotalCount').textContent = giochiConfigurati.length;
 
-        adminUl.innerHTML = giochiConfigurati.map((g, index) => `
+        adminUl.innerHTML = giochiConfigurati.map((g, index) => {
+            const scoreBadge = g.maxScore 
+                ? `<span style="color: var(--accent-yellow); font-size: 0.75rem; margin-left: 6px;">[Max: ${g.maxScore.toLocaleString('it-IT')} pt • Target >${Math.floor(g.maxScore * (winThresholdPercent / 100)).toLocaleString('it-IT')}]</span>` 
+                : '';
+            return `
             <li>
                 <div class="admin-game-info">
-                    <strong>${escapeHtml(g.nome)}</strong>
+                    <div><strong>${escapeHtml(g.nome)}</strong>${scoreBadge}</div>
                     <span class="admin-game-url">${escapeHtml(g.url)}</span>
                 </div>
                 <button class="btn-delete" onclick="removeGame(${index})" title="Elimina gioco">🗑️</button>
             </li>
-        `).join('');
+        `}).join('');
     }
 
     // --- FUNZIONI TORNEO & DADO 3D ---
@@ -1259,6 +1356,33 @@
     // Permette di impostare o cambiare in qualsiasi momento tra 'vinto' e 'perso'
     function setGameResult(index, result) {
         giochiFatti[index].esito = result;
+        updateGamesList();
+        updateScoreDisplay();
+        checkTournamentEnd();
+    }
+
+    // Valuta il punteggio inserito rispetto al punteggio massimo e alla soglia percentuale
+    function evaluateGameScore(index) {
+        const inputEl = document.getElementById(`scoreInput_${index}`);
+        if (!inputEl) return;
+
+        const rawVal = inputEl.value.trim();
+        if (rawVal === '') {
+            showToast("⚠️ Inserisci un punteggio numerico!");
+            return;
+        }
+
+        const score = parseFloat(rawVal);
+        if (isNaN(score) || score < 0) {
+            showToast("⚠️ Punteggio non valido!");
+            return;
+        }
+
+        const game = giochiFatti[index];
+        game.userScore = score;
+        const percentage = (score / game.maxScore) * 100;
+        game.esito = percentage > winThresholdPercent ? 'vinto' : 'perso';
+
         updateGamesList();
         updateScoreDisplay();
         checkTournamentEnd();
@@ -1338,7 +1462,7 @@
         const selectedGame = giochiNonFatti[selectedIndex];
 
         giochiNonFatti.splice(selectedIndex, 1);
-        giochiFatti.push({ ...selectedGame, esito: null });
+        giochiFatti.push({ ...selectedGame, esito: null, userScore: '' });
 
         const diceCard = document.getElementById('diceCard');
         const diceCube = document.getElementById('diceCube');
@@ -1369,8 +1493,10 @@
         updateScoreDisplay();
 
         setTimeout(() => {
-            window.open(selectedGame.url, '_blank');
-        }, 750);
+            try {
+                window.open(selectedGame.url, '_blank');
+            } catch (e) {}
+        }, 700);
 
         isRolling = false;
         document.getElementById('rollBtn').disabled = false;
@@ -1381,27 +1507,52 @@
 
     function updateGamesList() {
         const playedUl = document.getElementById('playedList');
+        if (!playedUl) return;
 
         if (giochiFatti.length === 0) {
-            playedUl.innerHTML = `<li class="empty-completed-state" style="display: block;">Nessun gioco ancora estratto.<br>Premi <strong>🎲 Lancia Dado</strong> per iniziare il torneo!</li>`;
+            playedUl.innerHTML = `<div class="empty-completed-state">🎲 Nessun gioco completato finora. Lancia il dado per iniziare il torneo!</div>`;
             return;
         }
 
-        // Render lista "Completati" con card migliorata e pulsanti Vinto/Perso sempre commutabili
+        // Render lista "Completati" con card migliorata, input punteggio (se previsto) e pulsanti Vinto/Perso
         playedUl.innerHTML = giochiFatti.map((g, index) => {
             let rowStatusClass = 'status-pending';
             let statusLabelText = '⏳ Da assegnare';
 
+            const hasScoreConfig = typeof g.maxScore === 'number' && g.maxScore > 0;
+            const hasUserScore = g.userScore !== undefined && g.userScore !== null && g.userScore !== '';
+            const calcPerc = (hasScoreConfig && hasUserScore) ? ((Number(g.userScore) / g.maxScore) * 100).toFixed(1) : null;
+
             if (g.esito === 'vinto') {
                 rowStatusClass = 'status-vinto';
-                statusLabelText = '🏆 Vinto (+1 pt)';
+                statusLabelText = calcPerc !== null 
+                    ? `🏆 Vinto (+1 pt) • ${Number(g.userScore).toLocaleString('it-IT')}/${g.maxScore.toLocaleString('it-IT')} (${calcPerc}%)`
+                    : '🏆 Vinto (+1 pt)';
             } else if (g.esito === 'perso') {
                 rowStatusClass = 'status-perso';
-                statusLabelText = '💀 Perso (0 pt)';
+                statusLabelText = calcPerc !== null 
+                    ? `💀 Perso (0 pt) • ${Number(g.userScore).toLocaleString('it-IT')}/${g.maxScore.toLocaleString('it-IT')} (${calcPerc}%)`
+                    : '💀 Perso (0 pt)';
+            } else if (hasScoreConfig) {
+                const targetPts = Math.floor(g.maxScore * (winThresholdPercent / 100));
+                statusLabelText = `🎯 Obiettivo: >${winThresholdPercent}% (>${targetPts.toLocaleString('it-IT')} pt)`;
             }
 
             const winSelectedClass = g.esito === 'vinto' ? 'selected' : '';
             const loseSelectedClass = g.esito === 'perso' ? 'selected' : '';
+
+            const scoreInputHtml = hasScoreConfig ? `
+                <div class="score-entry-box">
+                    <input type="number" 
+                           class="score-entry-input" 
+                           id="scoreInput_${index}" 
+                           value="${hasUserScore ? g.userScore : ''}" 
+                           placeholder="Punti"
+                           onkeydown="if(event.key==='Enter') evaluateGameScore(${index})">
+                    <span class="score-max-label">/ ${g.maxScore.toLocaleString('it-IT')}</span>
+                    <button class="btn-eval-score" onclick="evaluateGameScore(${index})" title="Calcola esito">OK</button>
+                </div>
+            ` : '';
 
             return `
                 <li class="${rowStatusClass}">
@@ -1410,6 +1561,7 @@
                         <span class="played-game-status-tag">${statusLabelText}</span>
                     </div>
                     <div class="outcome-toggle-group">
+                        ${scoreInputHtml}
                         <button class="pill-btn pill-win ${winSelectedClass}" onclick="setGameResult(${index}, 'vinto')">✓ Vinto</button>
                         <button class="pill-btn pill-lose ${loseSelectedClass}" onclick="setGameResult(${index}, 'perso')">✗ Perso</button>
                     </div>

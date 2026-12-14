@@ -157,29 +157,132 @@
             border-radius: 8px;
         }
 
-        /* Sezione Dado */
+        /* --- SEZIONE DADO E ANIMAZIONI --- */
         .dice-section {
             text-align: center;
+            background: linear-gradient(145deg, #2b2c3d, #36374b);
+            border: 2px solid #45475a;
+            position: relative;
+            overflow: hidden;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+            padding: 25px 20px;
+        }
+
+        .dice-section.is-rolling {
+            border-color: var(--accent-purple);
+            box-shadow: 0 0 20px rgba(203, 166, 247, 0.3);
+        }
+
+        .dice-section.has-winner {
+            border-color: var(--accent-green);
+            box-shadow: 0 0 25px rgba(166, 227, 161, 0.35);
+        }
+
+        .dice-stage {
+            height: 90px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 10px;
         }
 
         .dice-icon {
-            font-size: 4rem;
-            margin: 5px 0;
+            font-size: 4.5rem;
             user-select: none;
+            display: inline-block;
+            filter: drop-shadow(0 6px 8px rgba(0,0,0,0.4));
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* Animazione rotazione e rimbalzo del dado */
+        @keyframes diceTumble {
+            0%   { transform: rotate(0deg) scale(1) translateY(0); }
+            25%  { transform: rotate(90deg) scale(1.2) translateY(-12px); }
+            50%  { transform: rotate(180deg) scale(0.95) translateY(0); }
+            75%  { transform: rotate(270deg) scale(1.2) translateY(-10px); }
+            100% { transform: rotate(360deg) scale(1) translateY(0); }
+        }
+
+        .dice-rolling-anim {
+            animation: diceTumble 0.45s infinite linear;
+        }
+
+        /* Riquadro Nome Gioco (Slot Box) */
+        .game-display-box {
+            background-color: var(--input-bg);
+            border-radius: 10px;
+            padding: 15px;
+            border: 1px solid #45475a;
+            min-height: 65px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        .dice-section.is-rolling .game-display-box {
+            border-color: var(--accent-blue);
+            background-color: #1e1e2e;
+        }
+
+        .dice-section.has-winner .game-display-box {
+            border-color: var(--accent-green);
+            background: linear-gradient(135deg, rgba(166, 227, 161, 0.1), rgba(24, 24, 37, 0.9));
+        }
+
+        .status-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #7f849c;
+            margin-bottom: 4px;
+            font-weight: bold;
         }
 
         .result-text {
-            font-size: 1.2rem;
-            font-weight: bold;
+            font-size: 1.45rem;
+            font-weight: 800;
+            color: var(--text-color);
+            letter-spacing: 0.5px;
+        }
+
+        /* Effetto scorrimento testo durante il lancio */
+        @keyframes slotPulse {
+            0% { opacity: 0.6; transform: scale(0.97); }
+            50% { opacity: 1; transform: scale(1.02); }
+            100% { opacity: 0.6; transform: scale(0.97); }
+        }
+
+        .text-rolling-anim {
+            color: var(--accent-blue);
+            animation: slotPulse 0.2s infinite ease-in-out;
+        }
+
+        /* Effetto esplosione sul vincitore */
+        @keyframes winnerPop {
+            0% { transform: scale(0.6); opacity: 0; }
+            60% { transform: scale(1.12); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .winner-reveal-anim {
             color: var(--accent-green);
-            min-height: 1.5em;
+            text-shadow: 0 0 12px rgba(166, 227, 161, 0.5);
+            animation: winnerPop 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
         }
 
         .url-text {
             font-size: 0.85rem;
             color: var(--accent-blue);
             word-break: break-all;
-            margin-top: 5px;
+            margin-top: 8px;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .url-text:hover {
+            text-decoration: underline;
         }
 
         /* Pulsanti Controllo */
@@ -193,11 +296,11 @@
         button {
             border: none;
             border-radius: 8px;
-            padding: 10px 16px;
+            padding: 12px 18px;
             font-size: 0.95rem;
             font-weight: bold;
             cursor: pointer;
-            transition: transform 0.1s, opacity 0.2s;
+            transition: transform 0.1s, opacity 0.2s, box-shadow 0.2s;
         }
 
         button:active {
@@ -213,7 +316,16 @@
         .btn-add { background-color: var(--accent-green); color: #11111b; padding: 8px 14px; }
         .btn-delete { background-color: var(--accent-red); color: #11111b; padding: 4px 8px; font-size: 0.8rem; }
         .btn-factory { background-color: #45475a; color: var(--text-color); font-size: 0.8rem; padding: 6px 10px; }
-        .btn-roll { background-color: var(--accent-blue); color: #11111b; }
+        
+        .btn-roll { 
+            background: linear-gradient(135deg, var(--accent-blue), #74c7ec); 
+            color: #11111b; 
+            box-shadow: 0 4px 12px rgba(137, 180, 250, 0.3);
+        }
+        .btn-roll:hover:not(:disabled) {
+            box-shadow: 0 6px 16px rgba(137, 180, 250, 0.5);
+        }
+
         .btn-next { background-color: #45475a; color: var(--text-color); }
         .btn-reset { background-color: var(--accent-yellow); color: #11111b; }
 
@@ -232,490 +344,3 @@
         .score-val {
             color: var(--accent-yellow);
             font-size: 1.4rem;
-        }
-
-        /* Tabella Giochi */
-        .tab-buttons {
-            display: flex;
-            gap: 5px;
-            margin-bottom: 10px;
-            border-bottom: 1px solid #45475a;
-        }
-
-        .tab-btn {
-            background: transparent;
-            color: var(--text-color);
-            border-radius: 6px 6px 0 0;
-            padding: 6px 12px;
-            font-size: 0.9rem;
-        }
-
-        .tab-btn.active {
-            background: var(--accent-blue);
-            color: #11111b;
-        }
-
-        .games-list {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-            max-height: 250px;
-            overflow-y: auto;
-        }
-
-        .games-list li {
-            padding: 8px 10px;
-            border-bottom: 1px solid rgba(255,255,255,0.05);
-            font-size: 0.9rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .games-list.unplayed li { color: var(--accent-green); }
-        .games-list.played li { color: #a6adc8; }
-
-        .status-btn-group {
-            display: flex;
-            gap: 5px;
-        }
-
-        .btn-win {
-            background-color: var(--accent-green);
-            color: #11111b;
-            padding: 4px 8px;
-            font-size: 0.8rem;
-        }
-
-        .btn-lose {
-            background-color: var(--accent-red);
-            color: #11111b;
-            padding: 4px 8px;
-            font-size: 0.8rem;
-        }
-
-        .badge-win { color: var(--accent-green); font-weight: bold; }
-        .badge-lose { color: var(--accent-red); font-weight: bold; }
-
-        /* Fine Torneo Banner */
-        .end-tournament-card {
-            background: linear-gradient(135deg, #45475a, #313244);
-            border: 2px solid var(--accent-yellow);
-            text-align: center;
-            display: none;
-        }
-
-        .end-tournament-card h2 {
-            color: var(--accent-yellow);
-            font-size: 1.5rem;
-        }
-    </style>
-</head>
-<body>
-
-<div class="container">
-    <div class="header-top">
-        <div style="width: 75px;"></div> <!-- Spaziatore per centrare il titolo -->
-        <h1>✨ TORNEO GIOCHINI ✨</h1>
-        <button class="btn-admin" onclick="toggleAdmin()">⚙️ Admin</button>
-    </div>
-    <h2>🎲 da SUPER Gay Razzisti 🎲</h2>
-
-    <!-- PANNELLO ADMIN -->
-    <div class="card admin-panel" id="adminPanel">
-        <div>
-            <div class="admin-section-title">🎵 Impostazioni Jingle</div>
-            <div class="admin-form">
-                <select id="jingleSelector" onchange="changeJinglePreference()">
-                    <option value="random">🎲 Casuale (Default)</option>
-                    <option value="jingle.mp3">🎵 Jingle 1 (jingle.mp3)</option>
-                    <option value="jingle2.mp3">🎵 Jingle 2 (jingle2.mp3)</option>
-                    <option value="jingle3.mp3">🎵 Jingle 3 (jingle3.mp3)</option>
-                </select>
-            </div>
-        </div>
-
-        <div>
-            <div class="admin-section-title">➕ Aggiungi Nuovo Gioco</div>
-            <div class="admin-form">
-                <input type="text" id="newGameName" placeholder="Nome gioco (es. Wordle)">
-                <input type="text" id="newGameUrl" placeholder="URL (es. https://...)">
-                <button class="btn-add" onclick="addGame()">Aggiungi</button>
-            </div>
-        </div>
-
-        <div>
-            <div class="admin-section-title" style="display: flex; justify-content: space-between; align-items: center;">
-                <span>📋 Gestisci Lista Giochi (<span id="adminTotalCount">0</span>)</span>
-                <button class="btn-factory" onclick="restoreDefaultGames()">Ripristina Default</button>
-            </div>
-            <ul class="admin-game-list" id="adminGameList"></ul>
-        </div>
-    </div>
-
-    <!-- Sezione Jingle Audio -->
-    <div class="card audio-section">
-        <h3 class="section-title" style="margin: 0; color: var(--accent-purple); font-size: 1rem;">🎵 Jingle del Torneo</h3>
-        <audio id="jingleAudio" controls>
-            <source id="jingleSource" src="" type="audio/mpeg">
-            Il tuo browser non supporta l'elemento audio.
-        </audio>
-    </div>
-
-    <!-- Punteggio Totale -->
-    <div class="score-banner">
-        <span>🏆 Punteggio Torneo:</span>
-        <span class="score-val" id="totalScore">0 / 0</span>
-    </div>
-
-    <!-- Sezione Dado -->
-    <div class="card dice-section">
-        <div class="dice-icon" id="diceIcon">🎲</div>
-        <div class="result-text" id="resultText">Premi 'Lancia Dado' per iniziare il torneo</div>
-        <div class="url-text" id="urlText"></div>
-    </div>
-
-    <!-- Pulsanti Controllo -->
-    <div class="btn-group">
-        <button class="btn-roll" id="rollBtn" onclick="startRoll()">🎲 Lancia Dado</button>
-        <button class="btn-next" id="nextBtn" onclick="startRoll()">⏭ Gioco Successivo</button>
-        <button class="btn-reset" onclick="resetGames()">🔄 Reset Torneo</button>
-    </div>
-
-    <!-- Card Fine Torneo -->
-    <div class="card end-tournament-card" id="endCard">
-        <h2>🎉 TORNEO COMPLETATO! 🎉</h2>
-        <p id="endSummary" style="font-size: 1.2rem; font-weight: bold; margin-top: 10px;"></p>
-    </div>
-
-    <!-- Tabella Giochi -->
-    <div class="card">
-        <div class="tab-buttons">
-            <button class="tab-btn active" id="tabUnplayedBtn" onclick="switchTab('unplayed')">Non Fatti (0)</button>
-            <button class="tab-btn" id="tabPlayedBtn" onclick="switchTab('played')">Fatti (0)</button>
-        </div>
-        <ul class="games-list unplayed" id="unplayedList"></ul>
-        <ul class="games-list played" id="playedList" style="display: none;"></ul>
-    </div>
-</div>
-
-<script>
-    // Lista giochi di default
-    const GIOCHI_DEFAULT = [
-        { nome: "Geoguesser", url: "https://www.geoguessr.com/it/daily-challenges" },
-        { nome: "Fooduesser", url: "https://www.foodguessr.com/" },
-        { nome: "timeguesser", url: "https://timeguessr.com/" },
-        { nome: "Gamedle", url: "https://www.gamedle.wtf/?lang=en" },
-        { nome: "Songless", url: "https://lessgames.com/songless" },
-        { nome: "Flage", url: "https://flagle-game.com/daily" },
-        { nome: "Parole", url: "https://pietroppeter.github.io/wordle-it/" },
-        { nome: "4 Parole", url: "https://quordlegame.org/it/"},
-        { nome: "Gioco ASTA", url: "https://neal.fun/auction-game/"},
-        { nome: "Frase fortunata", url: "https://www.ed0.it/quiz/it/lafrasefortunata/"},
-        { nome: "Indovina il FILM", url: "https://moviedle.net/"},
-        { nome: "Quanto è grosso??", url: "https://magnitudle.com/size-it-up"},
-        { nome: "Indovina il gioco", url: "https://guessthe.game/"},
-        { nome: "colore personaggi", url: "https://dialed.gg/color2"},
-        { nome: "ghigliottina", url: "https://www.ed0.it/quiz/parolachiave/"},
-        { nome: "Safari Cannon", url: "steam://run/1787030"},
-    ];
-
-    const JINGLES_LIST = ['jingle.mp3', 'jingle2.mp3', 'jingle3.mp3'];
-
-    // Caricamento configurazione salvata o default
-    let giochiConfigurati = JSON.parse(localStorage.getItem('torneo_giochi_custom')) || [...GIOCHI_DEFAULT];
-    let selectedJinglePref = localStorage.getItem('torneo_jingle_pref') || 'random';
-
-    let giochiNonFatti = [...giochiConfigurati];
-    let giochiFatti = [];
-    let isRolling = false;
-    let tournamentStarted = false;
-
-    // Inizializzazione Interfaccia
-    function init() {
-        document.getElementById('jingleSelector').value = selectedJinglePref;
-        applyJingleAudio();
-        renderAdminList();
-        updateGamesList();
-        updateScoreDisplay();
-    }
-
-    // --- FUNZIONI MODALITÀ ADMIN ---
-
-    function toggleAdmin() {
-        const panel = document.getElementById('adminPanel');
-        panel.classList.toggle('open');
-    }
-
-    function changeJinglePreference() {
-        selectedJinglePref = document.getElementById('jingleSelector').value;
-        localStorage.setItem('torneo_jingle_pref', selectedJinglePref);
-        applyJingleAudio();
-    }
-
-    function applyJingleAudio() {
-        const audioSource = document.getElementById('jingleSource');
-        const audioElement = document.getElementById('jingleAudio');
-        
-        let fileToLoad = selectedJinglePref;
-        if (selectedJinglePref === 'random') {
-            fileToLoad = JINGLES_LIST[Math.floor(Math.random() * JINGLES_LIST.length)];
-        }
-        
-        audioSource.src = fileToLoad;
-        audioElement.load();
-    }
-
-    function addGame() {
-        const nameInput = document.getElementById('newGameName');
-        const urlInput = document.getElementById('newGameUrl');
-        
-        const nome = nameInput.value.trim();
-        let url = urlInput.value.trim();
-
-        if (!nome || !url) {
-            alert("Inserisci sia il nome che l'URL del gioco!");
-            return;
-        }
-
-        // Aggiunge https:// se manca e non è un link steam://
-        if (!url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('steam://')) {
-            url = 'https://' + url;
-        }
-
-        const newGame = { nome, url };
-        
-        // Aggiungi alla lista permanente e a quella dei non fatti corrente
-        giochiConfigurati.push(newGame);
-        giochiNonFatti.push(newGame);
-        
-        saveGamesConfig();
-        
-        nameInput.value = '';
-        urlInput.value = '';
-        
-        renderAdminList();
-        updateGamesList();
-    }
-
-    function removeGame(index) {
-        const gameToRemove = giochiConfigurati[index];
-        
-        // Rimuovi dalla lista permanente
-        giochiConfigurati.splice(index, 1);
-        
-        // Rimuovi anche dai non fatti se non è ancora stato giocato
-        giochiNonFatti = giochiNonFatti.filter(g => !(g.nome === gameToRemove.nome && g.url === gameToRemove.url));
-        
-        saveGamesConfig();
-        renderAdminList();
-        updateGamesList();
-    }
-
-    function restoreDefaultGames() {
-        if (confirm("Vuoi ripristinare la lista dei giochi originale? Perderai eventuali aggiunte.")) {
-            giochiConfigurati = [...GIOCHI_DEFAULT];
-            saveGamesConfig();
-            renderAdminList();
-            resetGames();
-        }
-    }
-
-    function saveGamesConfig() {
-        localStorage.setItem('torneo_giochi_custom', JSON.stringify(giochiConfigurati));
-    }
-
-    function renderAdminList() {
-        const adminUl = document.getElementById('adminGameList');
-        document.getElementById('adminTotalCount').textContent = giochiConfigurati.length;
-
-        adminUl.innerHTML = giochiConfigurati.map((g, index) => `
-            <li>
-                <div class="admin-game-info">
-                    <strong>${g.nome}</strong>
-                    <span class="admin-game-url">${g.url}</span>
-                </div>
-                <button class="btn-delete" onclick="removeGame(${index})" title="Elimina gioco">🗑️</button>
-            </li>
-        `).join('');
-    }
-
-    // --- FUNZIONI TORNEO ---
-
-    function checkAudioOnStart() {
-        if (!tournamentStarted) {
-            tournamentStarted = true;
-            const audio = document.getElementById('jingleAudio');
-            if (audio) {
-                audio.currentTime = 0;
-                audio.play().catch(e => console.log("Riproduzione audio bloccata dal browser:", e));
-            }
-        }
-    }
-
-    function updateScoreDisplay() {
-        const puntiVinti = giochiFatti.filter(g => g.esito === 'vinto').length;
-        const totaleFatti = giochiFatti.length;
-        document.getElementById('totalScore').textContent = `${puntiVinti} / ${totaleFatti}`;
-    }
-
-    function setGameResult(index, result) {
-        giochiFatti[index].esito = result;
-        updateGamesList();
-        updateScoreDisplay();
-        checkTournamentEnd();
-    }
-
-    function checkTournamentEnd() {
-        if (giochiNonFatti.length === 0 && giochiFatti.length > 0) {
-            const puntiVinti = giochiFatti.filter(g => g.esito === 'vinto').length;
-            const totaleGiochi = giochiFatti.length;
-            const endCard = document.getElementById('endCard');
-            const endSummary = document.getElementById('endSummary');
-
-            endSummary.textContent = `Hai completato tutti i giochi! Punteggio Finale: ${puntiVinti} su ${totaleGiochi} punti vinti.`;
-            endCard.style.display = 'block';
-        }
-    }
-
-    function startRoll() {
-        if (isRolling) return;
-
-        if (giochiNonFatti.length === 0) {
-            document.getElementById('resultText').textContent = "Tutti i giochi sono stati fatti! Torneo completato.";
-            document.getElementById('resultText').style.color = "var(--accent-yellow)";
-            checkTournamentEnd();
-            return;
-        }
-
-        checkAudioOnStart();
-
-        isRolling = true;
-        document.getElementById('rollBtn').disabled = true;
-        document.getElementById('nextBtn').disabled = true;
-
-        const diceFaces = ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
-        let steps = 0;
-        const maxSteps = 12;
-
-        function animate() {
-            const randomFace = diceFaces[Math.floor(Math.random() * diceFaces.length)];
-            const pool = giochiConfigurati.length > 0 ? giochiConfigurati : [{nome: "Gioco"}];
-            const tempGame = pool[Math.floor(Math.random() * pool.length)];
-
-            document.getElementById('diceIcon').textContent = randomFace;
-            document.getElementById('resultText').style.color = "var(--accent-green)";
-            document.getElementById('resultText').textContent = `Estrazione... ${tempGame.nome}`;
-
-            steps++;
-            if (steps < maxSteps) {
-                setTimeout(animate, 70 + (steps * 12));
-            } else {
-                finalizeRoll();
-            }
-        }
-
-        animate();
-    }
-
-    function finalizeRoll() {
-        const selectedIndex = Math.floor(Math.random() * giochiNonFatti.length);
-        const selectedGame = giochiNonFatti[selectedIndex];
-
-        giochiNonFatti.splice(selectedIndex, 1);
-        giochiFatti.push({ ...selectedGame, esito: null });
-
-        document.getElementById('diceIcon').textContent = "🎲";
-        document.getElementById('resultText').textContent = `Estratto: ${selectedGame.nome}`;
-        document.getElementById('urlText').textContent = selectedGame.url;
-
-        updateGamesList();
-        updateScoreDisplay();
-
-        window.open(selectedGame.url, '_blank');
-
-        isRolling = false;
-        document.getElementById('rollBtn').disabled = false;
-        document.getElementById('nextBtn').disabled = false;
-
-        checkTournamentEnd();
-    }
-
-    function updateGamesList() {
-        const unplayedUl = document.getElementById('unplayedList');
-        const playedUl = document.getElementById('playedList');
-
-        unplayedUl.innerHTML = giochiNonFatti.map(g => `<li><span>• ${g.nome}</span></li>`).join('');
-
-        playedUl.innerHTML = giochiFatti.map((g, index) => {
-            let actionContent = '';
-            if (g.esito === 'vinto') {
-                actionContent = `<span class="badge-win">✓ Vinto (+1)</span>`;
-            } else if (g.esito === 'perso') {
-                actionContent = `<span class="badge-lose">✗ Perso (0)</span>`;
-            } else {
-                actionContent = `
-                    <div class="status-btn-group">
-                        <button class="btn-win" onclick="setGameResult(${index}, 'vinto')">Vinto</button>
-                        <button class="btn-lose" onclick="setGameResult(${index}, 'perso')">Perso</button>
-                    </div>
-                `;
-            }
-
-            return `
-                <li>
-                    <span>${g.nome}</span>
-                    ${actionContent}
-                </li>
-            `;
-        }).join('');
-
-        document.getElementById('tabUnplayedBtn').textContent = `Non Fatti (${giochiNonFatti.length})`;
-        document.getElementById('tabPlayedBtn').textContent = `Fatti (${giochiFatti.length})`;
-    }
-
-    function resetGames() {
-        giochiNonFatti = [...giochiConfigurati];
-        giochiFatti = [];
-        tournamentStarted = false;
-        document.getElementById('endCard').style.display = 'none';
-        
-        const audio = document.getElementById('jingleAudio');
-        if (audio) {
-            audio.pause();
-            audio.currentTime = 0;
-        }
-        applyJingleAudio(); // Ricarica il jingle (utile se è impostato su "random")
-
-        updateGamesList();
-        updateScoreDisplay();
-
-        document.getElementById('resultText').style.color = "var(--accent-green)";
-        document.getElementById('resultText').textContent = "Torneo resettato! Premi 'Lancia Dado' per iniziare.";
-        document.getElementById('urlText').textContent = "";
-    }
-
-    function switchTab(tab) {
-        const unplayedUl = document.getElementById('unplayedList');
-        const playedUl = document.getElementById('playedList');
-        const unplayedBtn = document.getElementById('tabUnplayedBtn');
-        const playedBtn = document.getElementById('tabPlayedBtn');
-
-        if (tab === 'unplayed') {
-            unplayedUl.style.display = 'block';
-            playedUl.style.display = 'none';
-            unplayedBtn.classList.add('active');
-            playedBtn.classList.remove('active');
-        } else {
-            unplayedUl.style.display = 'none';
-            playedUl.style.display = 'block';
-            unplayedBtn.classList.remove('active');
-            playedBtn.classList.add('active');
-        }
-    }
-
-    init();
-</script>
-
-</body>
-</html>
